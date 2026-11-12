@@ -1,0 +1,99 @@
+{
+  "reader": {
+    "name": "",
+    "github_user": "",
+    "git_name": "",
+    "git_email": ""
+  },
+  "repo": "",
+  "schedule": {
+    "timezone": "",
+    "time": "06:00"
+  },
+  "model": "claude-opus-5-5",
+  "sources": {
+    "reddit": {
+      "subs": [
+        "ClaudeCode",
+        "ClaudeAI",
+        "mcp",
+        "cursor",
+        "codex",
+        "LocalLLaMA",
+        "AI_Agents",
+        "vibecoding",
+        "PromptEngineering",
+        "BestGitHubRepos"
+      ],
+      "per_sub": 12,
+      "detail": 20,
+      "window": "day"
+    },
+    "hn": {
+      "queries": [
+        "claude code",
+        "claude",
+        "anthropic",
+        "mcp server",
+        "model context protocol",
+        "codex cli",
+        "cursor",
+        "coding agent",
+        "agentic coding",
+        "llm coding",
+        "ai agents",
+        "subagents",
+        "context window",
+        "prompt caching",
+        "aider",
+        "opencode"
+      ],
+      "show_queries": [
+        "claude",
+        "mcp",
+        "agent",
+        "coding agent",
+        "llm",
+        "cli",
+        "terminal",
+        "context",
+        "tokens",
+        "skills"
+      ],
+      "hours": 36,
+      "min_points": 20,
+      "show_min_points": 5
+    },
+    "github": {
+      "topics": [
+        "claude-code",
+        "mcp",
+        "mcp-server",
+        "model-context-protocol",
+        "claude-skills",
+        "agent-skills",
+        "coding-agent",
+        "ai-coding",
+        "subagents",
+        "context-engineering",
+        "claude",
+        "codex",
+        "llm-tools"
+      ],
+      "text_queries": [
+        "claude-code",
+        "claude code",
+        "mcp server",
+        "agent skills",
+        "claude skills",
+        "coding agent",
+        "subagents",
+        "context engineering",
+        "llm token"
+      ],
+      "days": 10,
+      "min_stars": 40
+    },
+    "claude_code_changelog": true
+  }
+}
