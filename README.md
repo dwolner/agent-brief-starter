@@ -67,7 +67,7 @@ Or ask Claude: *"Search my agent-brief repo for ideas on cutting context usage i
 
 | Source | How |
 |---|---|
-| Reddit (r/ClaudeCode, ClaudeAI, mcp, cursor, codex, LocalLLaMA, AI_Agents, vibecoding, PromptEngineering, BestGitHubRepos by default) | `scripts/reddit.js`: a headless browser loads each subreddit's top posts of the day. Bodies and comments for the most-discussed ones come over plain HTTP through [agent-surf](https://github.com/dwolner/agent-surf) if it's installed (optional, faster), else the browser. Reddit's API is approval-only. |
+| Reddit (r/ClaudeCode, ClaudeAI, mcp, cursor, codex, LocalLLaMA, AI_Agents, vibecoding, PromptEngineering, BestGitHubRepos by default) | `scripts/reddit.js`: a headless browser loads each subreddit's top posts of the day. Bodies and comments for the most-discussed ones come over plain HTTP through [agent-surf](https://github.com/dwolner/agent-surf) if it's installed (optional, faster), else the browser. A subreddit that comes back empty is filled from [Arctic Shift](https://arctic-shift.photon-reddit.com), a public archive (its scores lag). Reddit's API is approval-only. |
 | Hacker News | Algolia API, stories and Show HN launches matching the search terms |
 | GitHub | Search API: new repos around Claude Code, MCP, skills and agents, sorted by stars |
 | Claude Code releases | `CHANGELOG.md` sections newer than `state.json` |

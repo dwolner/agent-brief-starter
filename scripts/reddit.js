@@ -33,6 +33,7 @@ async function load(page, url) {
 }
 
 const { retryOnce, requirePosts } = require(path.join(__dirname, 'reddit_retry.js'));
+const { arcticListing } = require(path.join(__dirname, 'reddit_arctic.js'));
 
 const harvest = page => page.$$eval('shreddit-post', els => els.map(e => ({
   title: e.getAttribute('post-title'),
@@ -157,7 +158,13 @@ const log = (...a) => console.error(`[reddit ${((Date.now() - T0) / 1000).toFixe
       [...byLink.values()].sort((a, b) => b.score - a.score).slice(0, PER_SUB).forEach(p => posts.push({
         source: 'reddit', subreddit: sub, id: `rd:${p.permalink}`, url: `https://www.reddit.com${p.permalink}`, ...p,
       }));
-    } catch (e) { errors.push(`${sub}: ${e.message}`); log('error', sub, e.message.split('\n')[0]); }
+    } catch (e) {
+      // An empty feed after the retry: fill the subreddit from Arctic Shift rather than leave a gap.
+      const filled = /no posts on the page/.test(e.message) ? await arcticListing(sub, WINDOW, PER_SUB) : [];
+      filled.forEach(p => posts.push({ source: 'reddit', subreddit: sub, id: `rd:${p.permalink}`, url: `https://www.reddit.com${p.permalink}`, ...p }));
+      const msg = filled.length ? `${e.message}; filled ${filled.length} posts from Arctic Shift (via: "arctic-shift"; scores lag)` : e.message;
+      errors.push(`${sub}: ${msg}`); log('error', sub, msg.split('\n')[0]);
+    }
     await sleep(2000);
   }
 
@@ -170,7 +177,8 @@ const log = (...a) => console.error(`[reddit ${((Date.now() - T0) / 1000).toFixe
     try {
       const d = await detailFor(p.url, p.comments);
       via = d.via;
-      Object.assign(p, d.result);
+      // Keep a body Arctic Shift already supplied if the thread page gave none.
+      Object.assign(p, d.result, { body: (d.result && d.result.body) || p.body || '' });
     } catch (e) { errors.push(`detail ${p.url}: ${e.message}`); log('error', 'detail', e.message.split('\n')[0]); }
     await pauseAfter(via);
   }
