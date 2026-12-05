@@ -7,7 +7,7 @@ Setup
 
 Instructions
 1. Read SPEC.md and follow its Steps, Selection bar and Format exactly. It is the source of truth for what to include, the tag vocabulary, the index/items.jsonl schema, rendering, and the commit message. Also read READER.md (the reader profile) and FEEDBACK.md before selecting anything, and apply SPEC's rules for updating them.
-2. Collect:
+2. Collect. Start these two as separate background jobs (Bash with `run_in_background`), each with its own `timeout` of at least 900000 (15 min). Never chain them in one command or give either a shorter limit: the Reddit script alone can take 9 minutes, and a shared or short limit kills it before it writes anything.
    - `python3 scripts/collect.py > raw/$DATE.json`
    - `NODE_PATH=$(npm root -g) node scripts/reddit.js > raw/reddit-$DATE.json`
    - For shortlisted Reddit posts that lack a body or comments: `NODE_PATH=$(npm root -g) node scripts/reddit.js --detail <url> <url> ...`. Read the comments before judging an item; the best tip is often there.

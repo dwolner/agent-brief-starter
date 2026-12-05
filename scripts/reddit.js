@@ -13,6 +13,8 @@ const { loadConfig, redditSettings } = require(path.join(__dirname, 'config.js')
 const { subs: SUBS, perSub: PER_SUB, detail: DETAIL, window: WINDOW } = redditSettings(process.env, loadConfig());
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// Thread detail over plain HTTP via agent-surf when it's installed; Playwright otherwise.
+const { needsFallback, httpDetail, httpGate, detail, parseHtml } = require(path.join(__dirname, 'reddit_http.js'));
 
 // Reddit can navigate again after domcontentloaded: a js_challenge redirect, or a
 // redirect to the subreddit's canonical casing (r/bestgithubrepos -> r/BestGitHubRepos).
@@ -50,15 +52,6 @@ const harvest = page => page.$$eval('shreddit-post', els => els.map(e => ({
   type: e.getAttribute('post-type'),
 })));
 
-const detail = page => page.evaluate(() => {
-  const body = document.querySelector('shreddit-post [slot="text-body"]');
-  const links = body ? [...body.querySelectorAll('a')].map(a => a.href).filter(h => !h.includes('reddit.com')) : [];
-  const top_comments = [...document.querySelectorAll('shreddit-comment[depth="0"]')].slice(0, 6).map(c => ({
-    score: +c.getAttribute('score') || 0,
-    text: ((c.querySelector('[slot="comment"]') || {}).innerText || '').trim().slice(0, 700),
-  }));
-  return { body: body ? body.innerText.trim().slice(0, 4000) : '', links: [...new Set(links)].slice(0, 15), top_comments };
-});
 
 // Hard ceiling on any single page step. Playwright's evaluate/$$eval have no timeout of
 // their own, so a hung renderer used to stall the whole run with nothing written.
@@ -90,6 +83,32 @@ const log = (...a) => console.error(`[reddit ${((Date.now() - T0) / 1000).toFixe
     return page;
   };
 
+  // Thread detail: try agent-surf's HTML first, parsed with the same detail() extractor in a page
+  // with JavaScript off and no network, then fall back to loading the live page.
+  // REDDIT_HTTP=0 turns the HTTP path off; a block, a timeout or two failures in a row turn it off for the rest of the run.
+  const gate = httpGate();
+  let staticCtx = null;
+  const browserDetail = url => withTimeout(retryOnce(async () => { const pg = await fresh(); await load(pg, url); await sleep(1500); return detail(pg); }), STEP_MS * 2, 'detail');
+  const detailFor = async (url, listingComments) => {
+    if (gate.on) {
+      const r = await httpDetail(url);
+      gate.record(r);
+      if (done) throw new Error('deadline reached');
+      if (!gate.on) log(`detail http off for the rest of the run (${r && r.blocked ? 'blocked' : r && r.timedOut ? 'timed out' : 'failed twice'})`);
+      if (r && r.html) {
+        try {
+          staticCtx = staticCtx || await browser.newContext({ javaScriptEnabled: false });
+          const got = await withTimeout(parseHtml(staticCtx, r.html, STEP_MS), STEP_MS, 'detail http');
+          if (!needsFallback(got, listingComments)) { log('detail http'); return { result: got, via: 'http' }; }
+          log('detail http incomplete, trying browser');
+        } catch (e) { log('detail http parse failed:', e.message.split('\n')[0]); }
+      }
+    }
+    log('detail browser');
+    return { result: await browserDetail(url), via: 'browser' };
+  };
+  const pauseAfter = via => sleep(via === 'http' ? 1000 : 2000);
+
   let done = false;
   const finish = (payload) => {
     if (done) return;
@@ -105,10 +124,13 @@ const log = (...a) => console.error(`[reddit ${((Date.now() - T0) / 1000).toFixe
     setTimeout(() => { log('deadline reached, writing partial output'); finish(out); }, DEADLINE_MS).unref();
     for (const url of process.argv.slice(3)) {
       log('detail', url);
+      let via = 'browser';
       try {
-        out.push({ url, ...(await withTimeout(retryOnce(async () => { const pg = await fresh(); await load(pg, url); await sleep(1500); return detail(pg); }), STEP_MS * 2, 'detail')) });
+        const d = await detailFor(url, undefined);
+        via = d.via;
+        out.push({ url, ...d.result });
       } catch (e) { out.push({ url, error: e.message }); }
-      await sleep(2000);
+      await pauseAfter(via);
     }
     return finish(out);
   }
@@ -149,10 +171,13 @@ const log = (...a) => console.error(`[reddit ${((Date.now() - T0) / 1000).toFixe
   for (const p of ranked.slice(0, DETAIL)) {
     if (done) return;
     log('detail', p.url.replace('https://www.reddit.com', ''));
+    let via = 'browser';
     try {
-      Object.assign(p, await withTimeout(retryOnce(async () => { const pg = await fresh(); await load(pg, p.url); await sleep(1500); return detail(pg); }), STEP_MS * 2, 'detail'));
+      const d = await detailFor(p.url, p.comments);
+      via = d.via;
+      Object.assign(p, d.result);
     } catch (e) { errors.push(`detail ${p.url}: ${e.message}`); log('error', 'detail', e.message.split('\n')[0]); }
-    await sleep(2000);
+    await pauseAfter(via);
   }
 
   log(`done: ${posts.length} posts, ${errors.length} errors`);

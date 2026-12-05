@@ -10,7 +10,9 @@ check "bare PATH reports missing claude" '[[ "$out" == *"missing claude"* ]]'
 check "bare PATH reports missing gh" '[[ "$out" == *"missing gh"* ]]'
 check "bare PATH reports missing node" '[[ "$out" == *"missing node"* ]]'
 check "bare PATH exits with count >= 3" '[ $rc -ge 3 ]'
-check "every line is ok or missing" '! grep -vqE "^(ok|missing) " <<<"$out"'
+check "every line is ok, missing or optional" '! grep -vqE "^(ok|missing|optional) " <<<"$out"'
+check "agent-surf is reported as optional, not missing" '[[ "$out" == *"optional agent-surf"* ]] && [[ "$out" != *"missing agent-surf"* ]]'
+check "exit code counts only missing lines" '[ $rc -eq $(grep -c "^missing " <<<"$out") ]'
 
 if [ -z "${CI:-}" ]; then
   out=$(bash "$SRC/scripts/check_prereqs.sh" 2>&1); rc=$?
