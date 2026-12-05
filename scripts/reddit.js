@@ -32,13 +32,7 @@ async function load(page, url) {
   } finally { page.off('framenavigated', onNav); }
 }
 
-const retryOnce = async fn => {
-  try { return await fn(); } catch (e) {
-    if (!/context was destroyed|navigation|crash/i.test(e.message)) throw e;
-    await sleep(3000);
-    return fn();
-  }
-};
+const { retryOnce, requirePosts } = require(path.join(__dirname, 'reddit_retry.js'));
 
 const harvest = page => page.$$eval('shreddit-post', els => els.map(e => ({
   title: e.getAttribute('post-title'),
@@ -158,6 +152,7 @@ const log = (...a) => console.error(`[reddit ${((Date.now() - T0) / 1000).toFixe
           (await harvest(pg)).forEach(p => p.permalink && byLink.set(p.permalink, p));
           await pg.mouse.wheel(0, 4000); await sleep(1200);
         }
+        requirePosts(byLink.size);
       }), STEP_MS * 2, sub);
       [...byLink.values()].sort((a, b) => b.score - a.score).slice(0, PER_SUB).forEach(p => posts.push({
         source: 'reddit', subreddit: sub, id: `rd:${p.permalink}`, url: `https://www.reddit.com${p.permalink}`, ...p,
