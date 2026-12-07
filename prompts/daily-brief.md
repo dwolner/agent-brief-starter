@@ -11,7 +11,7 @@ Instructions
    - `python3 scripts/collect.py > raw/$DATE.json`
    - `NODE_PATH=$(npm root -g) node scripts/reddit.js > raw/reddit-$DATE.json`
    - For shortlisted Reddit posts that lack a body or comments: `NODE_PATH=$(npm root -g) node scripts/reddit.js --detail <url> <url> ...`. Read the comments before judging an item; the best tip is often there.
-   - Reddit is only reachable through that headless-browser script (plain HTTP to reddit.com returns 403). If it fails or returns no posts, still write the brief from Hacker News, GitHub and the changelog, and add a line under Signal saying Reddit could not be fetched today.
+   - Reddit is only reachable through that script (plain HTTP to reddit.com gets a bot check, and headless browsers are blocked). It lists posts from the Arctic Shift archive and reads threads through `agent-surf` when it's installed. If it fails or returns no posts, still write the brief from Hacker News, GitHub and the changelog, and add a line under Signal saying Reddit could not be fetched today.
 3. Research: run 2–4 web searches aimed at the Watch for lists of the active projects in READER.md. Fetch and read the pages of shortlisted tools, repos and write-ups so the brief states how they work, star counts and caveats from the source, not from a title.
 4. Skip anything whose URL is already in index/items.jsonl unless there is a material update. Read the previous one or two briefs in briefs/ so you don't repeat items, and keep the format consistent.
 5. Write briefs/YYYY/MM/$DATE.md, append one line per item to index/items.jsonl, update state.json, then render:

@@ -15,7 +15,7 @@ Ask **one question per message**. Offer the default in brackets so the user can 
 
 Run `bash scripts/check_prereqs.sh`. For each `missing` line, show the fix and ask before running it. You may install `playwright`, `chromium` and the Python packages yourself after a yes. The user must install and log in to `claude` and `gh` themselves: `gh auth login` is interactive, so ask them to run it in a separate Terminal window and tell you when it's done. Rerun the check until the exit code is 0.
 
-An `optional agent-surf` line is not a blocker. Offer it once [default: yes]: it fetches Reddit threads without a browser, so the daily Reddit step takes about 3 min instead of 4–9 and fails less. Its fix line installs Deno with Homebrew, clones it and runs its `install.sh`, which also adds a `web-scraping` skill to `~/.claude/skills`. Say that before running it. If they say no, the brief uses the browser as before.
+An `optional agent-surf` line is not a blocker. Offer it once [default: yes]: it fetches Reddit threads without a browser. reddit.com now blocks headless browsers, so without it the brief gets Reddit posts from the archive but no comments. Its fix line installs Deno with Homebrew, clones it and runs its `install.sh`, which also adds a `web-scraping` skill to `~/.claude/skills`. Say that before running it. If they say no, the brief tries the browser for threads, which reddit.com will likely block.
 
 ## 2. The repo must be private
 

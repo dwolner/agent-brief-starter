@@ -1,7 +1,9 @@
 #!/usr/bin/env node
-// Pull top-of-day posts (plus body + top comments for the leaders) from a set of
-// subreddits using a headless browser. Low volume: ~1 page load per
-// subreddit plus one per detailed post, with a pause between loads.
+// Pull the day's posts (plus body, top comments and live score for the leaders) from a set of
+// subreddits. The listing comes from Arctic Shift, a public archive, because reddit.com blocks
+// headless browsers (since 2026-12-06); the browser listing is only a fallback. Thread detail
+// goes over plain HTTP through agent-surf, with the browser as fallback. Low volume: one archive
+// query per subreddit plus one page per detailed post, with a pause between each.
 //
 // Usage: NODE_PATH=$(npm root -g) node scripts/reddit.js > raw/reddit-YYYY-MM-DD.json
 //   env SUBS="ClaudeCode,ClaudeAI"  PER_SUB=12  DETAIL=20  WINDOW=day
@@ -14,7 +16,7 @@ const { subs: SUBS, perSub: PER_SUB, detail: DETAIL, window: WINDOW } = redditSe
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 // Thread detail over plain HTTP via agent-surf when it's installed; Playwright otherwise.
-const { needsFallback, httpDetail, httpGate, detail, parseHtml } = require(path.join(__dirname, 'reddit_http.js'));
+const { needsFallback, httpDetail, httpGate, detail, parseHtml, applyDetail } = require(path.join(__dirname, 'reddit_http.js'));
 
 // Reddit can navigate again after domcontentloaded: a js_challenge redirect, or a
 // redirect to the subreddit's canonical casing (r/bestgithubrepos -> r/BestGitHubRepos).
@@ -139,31 +141,42 @@ const log = (...a) => console.error(`[reddit ${((Date.now() - T0) / 1000).toFixe
     finish(payload());
   }, DEADLINE_MS).unref();
 
+  // Browser listing, used only when Arctic Shift has nothing for a subreddit. reddit.com shows
+  // headless Chromium a block page, so one failure turns it off for the rest of the run.
+  let browserListing = process.env.REDDIT_BROWSER_LISTING !== '0';
+  const browserList = async sub => {
+    // The feed is virtualized: server-rendered top posts are swapped out on
+    // scroll, so harvest after every scroll and merge by permalink.
+    const byLink = new Map();
+    await withTimeout(retryOnce(async () => {
+      const pg = await fresh();
+      await load(pg, `https://www.reddit.com/r/${sub}/top/?t=${WINDOW}`);
+      await sleep(1500);
+      for (let i = 0; i < 4; i++) {
+        (await harvest(pg)).forEach(p => p.permalink && byLink.set(p.permalink, p));
+        await pg.mouse.wheel(0, 4000); await sleep(1200);
+      }
+      requirePosts(byLink.size);
+    }), STEP_MS * 2, sub);
+    return [...byLink.values()].sort((a, b) => b.score - a.score).slice(0, PER_SUB);
+  };
+  const add = (sub, list) => list.forEach(p => posts.push({
+    source: 'reddit', subreddit: sub, id: `rd:${p.permalink}`, url: `https://www.reddit.com${p.permalink}`, ...p,
+  }));
+
   for (const sub of SUBS) {
+    if (done) return;
     log('sub', sub);
+    const archived = await arcticListing(sub, WINDOW, PER_SUB);
+    if (archived.length) { add(sub, archived); log('arctic', sub, archived.length); await sleep(1000); continue; }
+    if (!browserListing) { errors.push(`${sub}: Arctic Shift returned nothing; browser listing is off for this run`); log('error', sub, 'no posts'); continue; }
     try {
-      // The feed is virtualized: server-rendered top posts are swapped out on
-      // scroll, so harvest after every scroll and merge by permalink.
-      const byLink = new Map();
-      await withTimeout(retryOnce(async () => {
-        const pg = await fresh();
-        await load(pg, `https://www.reddit.com/r/${sub}/top/?t=${WINDOW}`);
-        await sleep(1500);
-        for (let i = 0; i < 4; i++) {
-          (await harvest(pg)).forEach(p => p.permalink && byLink.set(p.permalink, p));
-          await pg.mouse.wheel(0, 4000); await sleep(1200);
-        }
-        requirePosts(byLink.size);
-      }), STEP_MS * 2, sub);
-      [...byLink.values()].sort((a, b) => b.score - a.score).slice(0, PER_SUB).forEach(p => posts.push({
-        source: 'reddit', subreddit: sub, id: `rd:${p.permalink}`, url: `https://www.reddit.com${p.permalink}`, ...p,
-      }));
+      add(sub, await browserList(sub));
+      log('browser', sub);
     } catch (e) {
-      // An empty feed after the retry: fill the subreddit from Arctic Shift rather than leave a gap.
-      const filled = /no posts on the page/.test(e.message) ? await arcticListing(sub, WINDOW, PER_SUB) : [];
-      filled.forEach(p => posts.push({ source: 'reddit', subreddit: sub, id: `rd:${p.permalink}`, url: `https://www.reddit.com${p.permalink}`, ...p }));
-      const msg = filled.length ? `${e.message}; filled ${filled.length} posts from Arctic Shift (via: "arctic-shift"; scores lag)` : e.message;
-      errors.push(`${sub}: ${msg}`); log('error', sub, msg.split('\n')[0]);
+      browserListing = false;
+      errors.push(`${sub}: Arctic Shift returned nothing, and the browser listing failed (${e.message.split('\n')[0]}); browser listing is off for this run`);
+      log('error', sub, e.message.split('\n')[0]);
     }
     await sleep(2000);
   }
@@ -177,8 +190,8 @@ const log = (...a) => console.error(`[reddit ${((Date.now() - T0) / 1000).toFixe
     try {
       const d = await detailFor(p.url, p.comments);
       via = d.via;
-      // Keep a body Arctic Shift already supplied if the thread page gave none.
-      Object.assign(p, d.result, { body: (d.result && d.result.body) || p.body || '' });
+      // Live score and comment count replace Arctic Shift's; an archived body is kept if the page gave none.
+      applyDetail(p, d.result);
     } catch (e) { errors.push(`detail ${p.url}: ${e.message}`); log('error', 'detail', e.message.split('\n')[0]); }
     await pauseAfter(via);
   }

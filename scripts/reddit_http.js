@@ -47,7 +47,8 @@ const httpDetail = (url, timeoutMs = HTTP_TIMEOUT_MS, bin = process.env.AGENT_SU
   });
 });
 
-// Body, outbound links and top comments from a Reddit thread page (shared by both paths).
+// Body, outbound links, top comments, and the live score and comment count from a Reddit thread
+// page (shared by both paths).
 const detail = page => page.evaluate(() => {
   const body = document.querySelector('shreddit-post [slot="text-body"]');
   const links = body ? [...body.querySelectorAll('a')].map(a => a.href).filter(h => !h.includes('reddit.com')) : [];
@@ -57,8 +58,10 @@ const detail = page => page.evaluate(() => {
   }));
   const post = document.querySelector('shreddit-post');
   const count = post && post.getAttribute('comment-count');
+  const score = post && post.getAttribute('score');
   return { body: body ? body.innerText.trim().slice(0, 4000) : '', links: [...new Set(links)].slice(0, 15), top_comments,
-    ...(count !== null && count !== '' && post ? { comment_count: +count || 0 } : {}) };
+    ...(count !== null && count !== '' && post ? { comment_count: +count || 0 } : {}),
+    ...(score !== null && score !== '' && post ? { score: +score || 0 } : {}) };
 });
 
 // Run detail() on saved HTML in a page from `ctx` (a context with JavaScript off), with every
@@ -81,4 +84,16 @@ const parseHtml = async (ctx, html, timeoutMs) => {
   } finally { await pg.close().catch(() => {}); }
 };
 
-module.exports = { postId, needsFallback, httpDetail, httpGate, HTTP_TIMEOUT_MS, detail, parseHtml };
+// Merge a thread page's detail into a listing post. The page's score and comment count are live,
+// so they replace the listing's (Arctic Shift's lag) and mark the post live_score. A body the
+// listing already had is kept when the page gave none.
+const applyDetail = (p, d) => {
+  if (!d) return p;
+  const { score, comment_count, ...rest } = d;
+  Object.assign(p, rest, { body: rest.body || p.body || '' });
+  if (score !== undefined) { p.score = score; p.live_score = true; }
+  if (comment_count !== undefined) p.comments = comment_count;
+  return p;
+};
+
+module.exports = { applyDetail, postId, needsFallback, httpDetail, httpGate, HTTP_TIMEOUT_MS, detail, parseHtml };

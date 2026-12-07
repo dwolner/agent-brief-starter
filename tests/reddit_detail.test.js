@@ -105,7 +105,7 @@ try { chromium = require(path.join(require('child_process').execSync('npm root -
 
 // Reddit streams comments inside <template> elements that its own scripts unpack (seen 2026-12-04).
 const STREAMED = `<html><body>
-<shreddit-post comment-count="2"><div slot="text-body"><p>The post body. <a href="https://github.com/x/y">repo</a></p></div></shreddit-post>
+<shreddit-post comment-count="2" score="42"><div slot="text-body"><p>The post body. <a href="https://github.com/x/y">repo</a></p></div></shreddit-post>
 <template><shreddit-comment depth="0" score="12"><div slot="comment"><p>First top comment</p></div>
   <template><shreddit-comment depth="1" score="3"><div slot="comment"><p>A reply</p></div></shreddit-comment></template>
 </shreddit-comment></template>
@@ -121,7 +121,22 @@ test('parseHtml extracts body and comments streamed inside templates', { skip: !
     const d = await parseHtml(ctx, STREAMED, 10000);
     assert.match(d.body, /The post body/);
     assert.strictEqual(d.comment_count, 2);
+    assert.strictEqual(d.score, 42);
     assert.deepStrictEqual(d.links, ['https://github.com/x/y']);
     assert.deepStrictEqual(d.top_comments.map(c => [c.score, c.text]), [[12, 'First top comment'], [5, 'Second top comment']]);
   } finally { await browser.close(); }
+});
+
+const { applyDetail } = require(path.join(__dirname, '..', 'scripts', 'reddit_http.js'));
+
+test('applyDetail: live score and comment count replace Arctic Shift\'s', () => {
+  const p = { score: 3, comments: 1, body: 'archived body', via: 'arctic-shift' };
+  applyDetail(p, { body: 'live body', links: [], top_comments: [{ score: 2, text: 'c' }], score: 40, comment_count: 9 });
+  assert.deepStrictEqual([p.score, p.comments, p.live_score, p.body, p.via], [40, 9, true, 'live body', 'arctic-shift']);
+});
+
+test('applyDetail: keeps an archived body and numbers when the page gave none', () => {
+  const p = { score: 3, comments: 1, body: 'archived body', via: 'arctic-shift' };
+  applyDetail(p, { body: '', links: [], top_comments: [] });
+  assert.deepStrictEqual([p.score, p.comments, p.live_score, p.body], [3, 1, undefined, 'archived body']);
 });

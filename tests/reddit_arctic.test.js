@@ -42,8 +42,23 @@ test('arcticListing asks for the window and returns posts', async () => {
   assert.match(asked, /after=1795895200&/);
 });
 
-test('arcticListing returns [] on an error or bad response', async () => {
-  assert.deepStrictEqual(await arcticListing('mcp', 'day', 12, async () => { throw new Error('offline'); }), []);
-  assert.deepStrictEqual(await arcticListing('mcp', 'day', 12, async () => ({ ok: false, json: async () => ({}) })), []);
-  assert.deepStrictEqual(await arcticListing('mcp', 'day', 12, async () => ({ ok: true, json: async () => ({ data: null, error: 'x' }) })), []);
+test('arcticListing returns [] on an error or bad response, after two retries', async () => {
+  let calls = 0;
+  const count = f => async (...a) => { calls++; return f(...a); };
+  assert.deepStrictEqual(await arcticListing('mcp', 'day', 12, count(async () => { throw new Error('offline'); }), undefined, 0), []);
+  assert.strictEqual(calls, 3);
+  assert.deepStrictEqual(await arcticListing('mcp', 'day', 12, async () => ({ ok: false, json: async () => ({}) }), undefined, 0), []);
+  assert.deepStrictEqual(await arcticListing('mcp', 'day', 12, async () => ({ ok: true, json: async () => ({ data: null, error: 'x' }) }), undefined, 0), []);
+});
+
+// Big subreddits sometimes get HTTP 422 "Timeout. Maybe slow down a bit"; the same query
+// seconds later works (seen 2026-12-07 on r/ClaudeAI).
+test('arcticListing retries once after a 422', async () => {
+  let calls = 0;
+  const fake = async () => (++calls === 1
+    ? { ok: false, status: 422, json: async () => ({ error: 'Timeout. Maybe slow down a bit' }) }
+    : { ok: true, json: async () => ({ data: [post()] }) });
+  const got = await arcticListing('ClaudeAI', 'day', 12, fake, undefined, 0);
+  assert.strictEqual(calls, 2);
+  assert.strictEqual(got.length, 1);
 });
