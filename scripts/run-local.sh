@@ -1,6 +1,5 @@
 #!/bin/bash
-# Daily runner. launchd calls this once a day (see scripts/install_schedule.py); it is safe to run
-# by hand or more than once.
+# Daily runner. launchd calls this once a day; it is safe to run by hand or more than once.
 #   scripts/run-local.sh          write, render and push today's brief (skips if it already exists)
 #   FORCE=1 scripts/run-local.sh  rerun even if today's brief exists
 #   DRY_RUN=1 scripts/run-local.sh  print what would run, then exit
@@ -51,21 +50,24 @@ if [ -n "${DRY_RUN:-}" ]; then
   exit 0
 fi
 
-status=0
-if [ -f "$REPO/$BRIEF" ] && [ -z "${FORCE:-}" ]; then
-  echo "$BRIEF exists, skipping"
-else
-  echo "$(date) starting brief -> $LOG"
-  (cd "$REPO" && claude -p "$(cat prompts/daily-brief.md)" --model "$MODEL" --permission-mode bypassPermissions) >"$LOG" 2>&1
-  rc=$?
+run_job() { # name prompt-file done-file
+  local name=$1 prompt=$2 done_file=$3 log="$LOGS/$DATE-$1.log"
+  if [ -f "$REPO/$done_file" ] && [ -z "${FORCE:-}" ]; then echo "$name: $done_file exists, skipping"; return 0; fi
+  echo "$(date) starting $name -> $log"
+  (cd "$REPO" && claude -p "$(cat "$prompt")" --model "$MODEL" --permission-mode bypassPermissions) >"$log" 2>&1
+  local rc=$?
   sync_repo
-  if [ $rc -ne 0 ] || [ ! -f "$REPO/$BRIEF" ]; then
-    echo "$(date) brief FAILED (exit $rc, $BRIEF on main: $([ -f "$REPO/$BRIEF" ] && echo yes || echo no))"
-    notify "Agent Brief failed — see $LOG"
-    status=1
-  else
-    echo "$(date) brief done"
+  if [ $rc -ne 0 ] || [ ! -f "$REPO/$done_file" ]; then
+    echo "$(date) $name FAILED (exit $rc, $done_file on main: $([ -f "$REPO/$done_file" ] && echo yes || echo no))"
+    notify "Agent Brief: $name failed — see $log"
+    return 1
   fi
+  echo "$(date) $name done"
+}
+
+status=0
+if [ "${1:-brief}" = brief ]; then
+  run_job brief prompts/daily-brief.md "$BRIEF" || status=1
 fi
 
 bash "$REPO/scripts/housekeeping.sh" "$REPO"

@@ -16,7 +16,14 @@ c["reader"].update(name="T", github_user="someone", git_name="T", git_email="t@e
 c["schedule"].update(timezone="Asia/Kolkata", time="06:00")
 json.dump(c, open(sys.argv[2], "w"))
 PY
-  else cp "$SRC/brief.config.json" "$d/"; fi
+  else python3 - "$SRC/brief.config.json" "$d/brief.config.json" <<'PY'
+import json, sys
+c = json.load(open(sys.argv[1])); c["repo"] = ""
+c["reader"] = {k: "" for k in ("name", "github_user", "git_name", "git_email")}
+c["schedule"] = {"timezone": "", "time": "06:00"}
+json.dump(c, open(sys.argv[2], "w"))
+PY
+  fi
   echo "$d"
 }
 
@@ -29,7 +36,8 @@ d=$(mk filled)
 out=$(DRY_RUN=1 bash "$d/scripts/run-local.sh" 2>&1); rc=$?
 check "filled config dry run exits 0" '[ $rc -eq 0 ]'
 check "dry run runs claude -p in the repo" '[[ "$out" == *"cd $d && claude -p"* ]]'
-check "dry run uses config model" '[[ "$out" == *"--model claude-opus-5-5"* ]]'
+model=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["model"])' "$d/brief.config.json")
+check "dry run uses config model" '[[ -n "$model" && "$out" == *"--model $model"* ]]'
 check "dry run uses config timezone" '[[ "$out" == *"TZ=Asia/Kolkata"* ]]'
 
 mkdir -p "$d/.run/lock"

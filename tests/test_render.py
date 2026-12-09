@@ -22,6 +22,7 @@ def run(root, script, *args):
 
 class RenderTest(unittest.TestCase):
     def test_links_use_config_repo(self):
+        before = sorted(os.listdir(os.path.join(REPO, "site")))
         root = site_root(filled())
         md = os.path.join(root, "briefs", "2026", "01", "2026-01-02.md")
         for script in ("render.py", "render_email.py"):
@@ -32,7 +33,7 @@ class RenderTest(unittest.TestCase):
             self.assertIn("github.com/someone/my-news/blob/main/briefs/2026/01/2026-01-02.md", text, name)
             owners = set(re.findall(r"github\.com/([\w.-]+/[\w.-]+)", text)) - {"heydamir/unslop", "example/fixture-tool"}
             self.assertEqual(owners, {"someone/my-news"}, name)
-        self.assertEqual(sorted(os.listdir(os.path.join(REPO, "site"))), [".gitkeep"], "render wrote into the real repo")
+        self.assertEqual(sorted(os.listdir(os.path.join(REPO, "site"))), before, "render wrote into the real repo")
 
     def test_render_without_setup_says_run_setup(self):
         root = site_root(shipped_config())

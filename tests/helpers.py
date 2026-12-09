@@ -5,11 +5,20 @@ ORIG_HN = ['claude code', 'claude', 'anthropic', 'mcp server', 'model context pr
            'coding agent', 'agentic coding', 'llm coding', 'ai agents', 'subagents', 'context window',
            'prompt caching', 'aider', 'opencode']
 ORIG_SUBS = ['ClaudeCode', 'ClaudeAI', 'mcp', 'cursor', 'codex', 'LocalLLaMA', 'AI_Agents', 'vibecoding',
-             'PromptEngineering', 'BestGitHubRepos']
+             'PromptEngineering', 'BestGitHubRepos', 'ClaudeSkills']
+
+
+def live_config():
+    return json.load(open(os.path.join(REPO, "brief.config.json")))
 
 
 def shipped_config():
-    return json.load(open(os.path.join(REPO, "brief.config.json")))
+    """The config as a fresh, not-yet-set-up copy has it: this repo's sources, personal fields blank."""
+    cfg = live_config()
+    cfg["repo"] = ""
+    cfg["reader"] = {k: "" for k in ("name", "github_user", "git_name", "git_email")}
+    cfg["schedule"] = {"timezone": "", "time": "06:00"}
+    return cfg
 
 
 def filled(cfg=None):

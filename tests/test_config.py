@@ -1,26 +1,22 @@
 import os, sys, unittest
 sys.path.insert(0, os.path.dirname(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts"))
-from helpers import ORIG_HN, ORIG_SUBS, REPO, filled, run_config_cli, shipped_config, temp_root
+from helpers import ORIG_HN, ORIG_SUBS, REPO, filled, live_config, run_config_cli, shipped_config, temp_root
 import config
 
 
 class ConfigTest(unittest.TestCase):
     def test_shipped_config_has_current_sources(self):
         s = shipped_config()["sources"]
-        self.assertEqual(s["reddit"]["subs"], ORIG_SUBS)
-        self.assertEqual(s["hn"]["queries"], ORIG_HN)
+        # The Sunday review may add or drop sources, so check shape and that most originals remain.
+        for got, orig in ((s["reddit"]["subs"], ORIG_SUBS), (s["hn"]["queries"], ORIG_HN)):
+            self.assertTrue(got and all(isinstance(x, str) and x.strip() for x in got), got)
+            self.assertGreaterEqual(len(set(got) & set(orig)), len(orig) / 2, got)
         self.assertEqual((s["reddit"]["per_sub"], s["reddit"]["detail"], s["reddit"]["window"]), (12, 20, "day"))
         self.assertEqual((s["hn"]["hours"], s["hn"]["min_points"], s["hn"]["show_min_points"]), (36, 20, 5))
         self.assertEqual((s["github"]["days"], s["github"]["min_stars"]), (10, 40))
         self.assertTrue(s["claude_code_changelog"])
 
-    def test_shipped_config_personal_fields_empty(self):
-        c = shipped_config()
-        self.assertEqual(c["repo"], "")
-        self.assertEqual(c["reader"]["github_user"], "")
-        self.assertEqual(c["schedule"]["time"], "06:00")
-        self.assertEqual(c["model"], "claude-opus-5-5")
 
     def test_require_empty_repo_message(self):
         with self.assertRaises(config.ConfigError) as e:

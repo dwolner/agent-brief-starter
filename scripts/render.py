@@ -40,7 +40,7 @@ def source_key(src):
         return "reddit"
     if s == "github":
         return "github"
-    if s.replace(" ", "") == "hackernews":
+    if s == "hn" or s.replace(" ", "") == "hackernews":
         return "hackernews"
     if "changelog" in s:
         return "changelog"
