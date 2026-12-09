@@ -25,7 +25,7 @@ Setup checks the prerequisites (and installs Playwright's Chromium and two Pytho
 | Delivery time and time zone | `brief.config.json` → `schedule`, then `python3 scripts/install_schedule.py` |
 | Selection rules, sections, format | `SPEC.md` |
 
-On Sundays the run does a deeper review and may adjust sources itself. Every change it makes is logged in `READER.md` → *Changelog*.
+On Sundays the run does a deeper review: it checks which brief items you named in your own Claude Code sessions that week (`scripts/engagement.py`, which reads only what you typed and keeps no message text), leans the brief toward what you actually follow up on, and may adjust sources itself. Every change it makes is logged in `READER.md` → *Changelog*.
 
 ## Email
 
@@ -51,6 +51,9 @@ Re-send the latest brief with `gh workflow run email.yml`.
 ## Finding things later
 
 ```bash
+# search past items by words and #tags
+python3 scripts/items.py search worktree "#hooks"
+
 # every token-saving tip so far
 grep -rh "#tokens" briefs/ | less
 
